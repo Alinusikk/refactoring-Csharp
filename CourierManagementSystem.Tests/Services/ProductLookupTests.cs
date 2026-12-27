@@ -8,6 +8,8 @@ using Xunit;
 
 namespace CourierManagementSystem.Tests.Services;
 
+[Trait("Category", "Refactoring")]
+
 public class ProductLookupTests
 {
     private readonly Mock<IProductRepository> _repository = new(MockBehavior.Strict);

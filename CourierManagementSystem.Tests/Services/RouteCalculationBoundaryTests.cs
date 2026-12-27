@@ -6,6 +6,7 @@ using Xunit;
 
 namespace CourierManagementSystem.Tests.Services;
 
+[Trait("Category", "Refactoring")]
 public class RouteCalculationBoundaryTests
 {
     private readonly Mock<IOpenStreetMapService> _map = new(MockBehavior.Strict);
