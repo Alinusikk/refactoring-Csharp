@@ -386,6 +386,32 @@ public class DeliveryService : IDeliveryService
 
     private async Task ValidateVehicleCapacityAsync(DeliveryRequest request, Vehicle vehicle, long? excludeDeliveryId)
     {
+        var productQuantities = CollectProductQuantities(request);
+        var (totalWeight, totalVolume) = await CalculateNewLoadAsync(productQuantities);
+        var (existingWeight, existingVolume) = await CalculateExistingLoadAsync(request, vehicle.Id, excludeDeliveryId);
+
+        var totalRequiredWeight = existingWeight + totalWeight;
+        var totalRequiredVolume = existingVolume + totalVolume;
+
+        if (totalRequiredWeight > vehicle.MaxWeight)
+        {
+            throw new ValidationException(
+                $"Превышена грузоподъемность машины в период {request.TimeStart}-{request.TimeEnd}. " +
+                $"Максимум: {vehicle.MaxWeight} кг, требуется: {totalRequiredWeight} кг " +
+                $"(пересекающиеся доставки: {existingWeight} кг, новые: {totalWeight} кг)");
+        }
+
+        if (totalRequiredVolume > vehicle.MaxVolume)
+        {
+            throw new ValidationException(
+                $"Превышен объем машины в период {request.TimeStart}-{request.TimeEnd}. " +
+                $"Максимум: {vehicle.MaxVolume} м³, требуется: {totalRequiredVolume} м³ " +
+                $"(пересекающиеся доставки: {existingVolume} м³, новые: {totalVolume} м³)");
+        }
+    }
+
+    private static Dictionary<long, int> CollectProductQuantities(DeliveryRequest request)
+    {
         if (!request.Points.Any())
         {
             throw new ValidationException("Точки маршрута обязательны");
@@ -418,6 +444,11 @@ public class DeliveryService : IDeliveryService
             throw new ValidationException("Товары для доставки не указаны");
         }
 
+        return productQuantities;
+    }
+
+    private async Task<(decimal Weight, decimal Volume)> CalculateNewLoadAsync(Dictionary<long, int> productQuantities)
+    {
         decimal totalWeight = 0m;
         decimal totalVolume = 0m;
 
@@ -433,12 +464,18 @@ public class DeliveryService : IDeliveryService
             totalVolume += product.GetVolume() * kvp.Value;
         }
 
+        return (totalWeight, totalVolume);
+    }
+
+    private async Task<(decimal Weight, decimal Volume)> CalculateExistingLoadAsync(
+        DeliveryRequest request, long vehicleId, long? excludeDeliveryId)
+    {
         decimal existingWeight = 0m;
         decimal existingVolume = 0m;
 
         var overlappingDeliveries = await _deliveryRepository.GetByDateVehicleAndOverlappingTimeAsync(
             request.DeliveryDate,
-            vehicle.Id,
+            vehicleId,
             request.TimeStart,
             request.TimeEnd,
             excludeDeliveryId);
@@ -461,24 +498,7 @@ public class DeliveryService : IDeliveryService
             }
         }
 
-        var totalRequiredWeight = existingWeight + totalWeight;
-        var totalRequiredVolume = existingVolume + totalVolume;
-
-        if (totalRequiredWeight > vehicle.MaxWeight)
-        {
-            throw new ValidationException(
-                $"Превышена грузоподъемность машины в период {request.TimeStart}-{request.TimeEnd}. " +
-                $"Максимум: {vehicle.MaxWeight} кг, требуется: {totalRequiredWeight} кг " +
-                $"(пересекающиеся доставки: {existingWeight} кг, новые: {totalWeight} кг)");
-        }
-
-        if (totalRequiredVolume > vehicle.MaxVolume)
-        {
-            throw new ValidationException(
-                $"Превышен объем машины в период {request.TimeStart}-{request.TimeEnd}. " +
-                $"Максимум: {vehicle.MaxVolume} м³, требуется: {totalRequiredVolume} м³ " +
-                $"(пересекающиеся доставки: {existingVolume} м³, новые: {totalVolume} м³)");
-        }
+        return (existingWeight, existingVolume);
     }
 
     private async Task CreateDeliveryPointsAsync(long deliveryId, List<DeliveryPointRequest> points)
