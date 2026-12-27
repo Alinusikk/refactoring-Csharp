@@ -25,14 +25,9 @@ public class OpenStreetMapService : IOpenStreetMapService
             var content = await response.Content.ReadAsStringAsync();
             var jsonDoc = JsonDocument.Parse(content);
 
-            if (jsonDoc.RootElement.TryGetProperty("routes", out var routes) && routes.GetArrayLength() > 0)
+            if (TryReadDistance(jsonDoc.RootElement, out var distanceKm))
             {
-                var route = routes[0];
-                if (route.TryGetProperty("distance", out var distance))
-                {
-                    // Distance is in meters, convert to kilometers
-                    return distance.GetDecimal() / 1000m;
-                }
+                return distanceKm;
             }
 
             // Fallback to Haversine formula if API fails
@@ -43,6 +38,24 @@ public class OpenStreetMapService : IOpenStreetMapService
             _logger.LogWarning(ex, "Failed to calculate distance via OSRM API, falling back to Haversine formula");
             return CalculateHaversineDistance(lat1, lon1, lat2, lon2);
         }
+    }
+
+    private static bool TryReadDistance(JsonElement root, out decimal distanceKm)
+    {
+        distanceKm = 0m;
+        if (!root.TryGetProperty("routes", out var routes) || routes.GetArrayLength() == 0)
+        {
+            return false;
+        }
+
+        if (!routes[0].TryGetProperty("distance", out var distance))
+        {
+            return false;
+        }
+
+        // Distance is in meters, convert to kilometers
+        distanceKm = distance.GetDecimal() / 1000m;
+        return true;
     }
 
     private decimal CalculateHaversineDistance(decimal lat1, decimal lon1, decimal lat2, decimal lon2)
