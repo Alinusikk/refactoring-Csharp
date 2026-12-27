@@ -49,11 +49,7 @@ public class UserService : IUserService
 
     public async Task<UserDto> UpdateUserAsync(long id, UserUpdateRequest request)
     {
-        var user = await _userRepository.GetByIdAsync(id);
-        if (user == null)
-        {
-            throw new NotFoundException("User", id);
-        }
+        var user = await GetUserOrThrowAsync(id);
 
         if (!string.IsNullOrEmpty(request.Login) && request.Login != user.Login)
         {
@@ -87,13 +83,20 @@ public class UserService : IUserService
 
     public async Task DeleteUserAsync(long id)
     {
+        var user = await GetUserOrThrowAsync(id);
+
+        await _userRepository.DeleteAsync(user);
+        await _userRepository.SaveChangesAsync();
+    }
+
+    private async Task<User> GetUserOrThrowAsync(long id)
+    {
         var user = await _userRepository.GetByIdAsync(id);
         if (user == null)
         {
             throw new NotFoundException("User", id);
         }
 
-        await _userRepository.DeleteAsync(user);
-        await _userRepository.SaveChangesAsync();
+        return user;
     }
 }
