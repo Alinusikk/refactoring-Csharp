@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Data;
 using CourierManagementSystem.Api.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -119,9 +120,9 @@ public class DeliveryRepository : IDeliveryRepository
             .ToListAsync();
     }
 
-    public Task<bool> ExistsCourierTimeConflictAsync(long courierId, DateOnly date, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public Task<bool> ExistsCourierTimeConflictAsync(long courierId, DeliveryWindow window, long? excludeDeliveryId = null)
     {
-        return _scheduleQueries.ExistsCourierTimeConflictAsync(courierId, date, startTime, endTime, excludeDeliveryId);
+        return _scheduleQueries.ExistsCourierTimeConflictAsync(courierId, window, excludeDeliveryId);
     }
 
     public Task<List<Delivery>> GetActiveByCourierAndDateAsync(long courierId, DateOnly date)
@@ -154,9 +155,9 @@ public class DeliveryRepository : IDeliveryRepository
         return _scheduleQueries.GetByDateOrderByTimeAsync(date);
     }
 
-    public Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DateOnly date, long vehicleId, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DeliveryWindow window, long vehicleId, long? excludeDeliveryId = null)
     {
-        return _scheduleQueries.GetByDateVehicleAndOverlappingTimeAsync(date, vehicleId, startTime, endTime, excludeDeliveryId);
+        return _scheduleQueries.GetByDateVehicleAndOverlappingTimeAsync(window, vehicleId, excludeDeliveryId);
     }
 
     public async Task<List<Delivery>> GetByProductIdAsync(long productId)

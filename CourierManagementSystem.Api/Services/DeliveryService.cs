@@ -465,10 +465,8 @@ public class DeliveryService : IDeliveryService
         decimal existingVolume = 0m;
 
         var overlappingDeliveries = await _deliveryRepository.GetByDateVehicleAndOverlappingTimeAsync(
-            request.DeliveryDate,
+            new DeliveryWindow(request.DeliveryDate, request.TimeStart, request.TimeEnd),
             vehicleId,
-            request.TimeStart,
-            request.TimeEnd,
             excludeDeliveryId);
 
         foreach (var delivery in overlappingDeliveries)

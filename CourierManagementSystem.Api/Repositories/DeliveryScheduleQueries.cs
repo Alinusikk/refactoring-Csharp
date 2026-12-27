@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Data;
 using CourierManagementSystem.Api.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -13,13 +14,13 @@ public class DeliveryScheduleQueries
         _context = context;
     }
 
-    public async Task<bool> ExistsCourierTimeConflictAsync(long courierId, DateOnly date, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public async Task<bool> ExistsCourierTimeConflictAsync(long courierId, DeliveryWindow window, long? excludeDeliveryId = null)
     {
         var query = _context.Deliveries
             .Where(d => d.CourierId == courierId &&
-                       d.DeliveryDate == date &&
+                       d.DeliveryDate == window.Date &&
                        (d.Status == DeliveryStatus.planned || d.Status == DeliveryStatus.in_progress) &&
-                       ((d.TimeStart < endTime && d.TimeEnd > startTime)));
+                       ((d.TimeStart < window.EndTime && d.TimeEnd > window.StartTime)));
 
         if (excludeDeliveryId.HasValue)
         {
@@ -47,13 +48,13 @@ public class DeliveryScheduleQueries
             .ToListAsync();
     }
 
-    public async Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DateOnly date, long vehicleId, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public async Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DeliveryWindow window, long vehicleId, long? excludeDeliveryId = null)
     {
         var query = _context.Deliveries
-            .Where(d => d.DeliveryDate == date &&
+            .Where(d => d.DeliveryDate == window.Date &&
                        d.VehicleId == vehicleId &&
                        (d.Status == DeliveryStatus.planned || d.Status == DeliveryStatus.in_progress) &&
-                       ((d.TimeStart < endTime && d.TimeEnd > startTime)));
+                       ((d.TimeStart < window.EndTime && d.TimeEnd > window.StartTime)));
 
         if (excludeDeliveryId.HasValue)
         {

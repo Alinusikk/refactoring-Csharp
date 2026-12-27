@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
@@ -109,10 +110,8 @@ public class DeliveryServiceTest
             .ReturnsAsync(product);
 
         _deliveryRepositoryMock.Setup(r => r.GetByDateVehicleAndOverlappingTimeAsync(
-                It.IsAny<DateOnly>(),
+                It.IsAny<DeliveryWindow>(),
                 5,
-                It.IsAny<TimeOnly>(),
-                It.IsAny<TimeOnly>(),
                 null))
             .ReturnsAsync(new List<Delivery>());
 
