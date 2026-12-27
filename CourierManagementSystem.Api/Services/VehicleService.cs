@@ -44,11 +44,7 @@ public class VehicleService : IVehicleService
 
     public async Task<VehicleDto> UpdateVehicleAsync(long id, VehicleRequest request)
     {
-        var vehicle = await _vehicleRepository.GetByIdAsync(id);
-        if (vehicle == null)
-        {
-            throw new NotFoundException("Vehicle", id);
-        }
+        var vehicle = await GetVehicleOrThrowAsync(id);
 
         if (request.LicensePlate != vehicle.LicensePlate &&
             await _vehicleRepository.ExistsByLicensePlateAsync(request.LicensePlate))
@@ -69,13 +65,20 @@ public class VehicleService : IVehicleService
 
     public async Task DeleteVehicleAsync(long id)
     {
+        var vehicle = await GetVehicleOrThrowAsync(id);
+
+        await _vehicleRepository.DeleteAsync(vehicle);
+        await _vehicleRepository.SaveChangesAsync();
+    }
+
+    private async Task<Vehicle> GetVehicleOrThrowAsync(long id)
+    {
         var vehicle = await _vehicleRepository.GetByIdAsync(id);
         if (vehicle == null)
         {
             throw new NotFoundException("Vehicle", id);
         }
 
-        await _vehicleRepository.DeleteAsync(vehicle);
-        await _vehicleRepository.SaveChangesAsync();
+        return vehicle;
     }
 }
