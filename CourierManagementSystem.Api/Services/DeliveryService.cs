@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.DTOs;
 using CourierManagementSystem.Api.Models.Entities;
@@ -356,10 +357,8 @@ public class DeliveryService : IDeliveryService
         var lastPoint = request.Points.Last();
 
         var distance = await _openStreetMapService.CalculateDistanceAsync(
-            firstPoint.Latitude,
-            firstPoint.Longitude,
-            lastPoint.Latitude,
-            lastPoint.Longitude);
+            new GeoPoint(firstPoint.Latitude, firstPoint.Longitude),
+            new GeoPoint(lastPoint.Latitude, lastPoint.Longitude));
 
         const decimal speedKmPerHour = 60m;
         var requiredHours = distance / speedKmPerHour;

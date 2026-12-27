@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
 using CourierManagementSystem.Api.Models.DTOs.Responses;
 
@@ -58,11 +59,8 @@ public class RouteService : IRouteService
             var point2 = points[i + 1];
 
             var distance = await _openStreetMapService.CalculateDistanceAsync(
-                point1.Latitude,
-                point1.Longitude,
-                point2.Latitude,
-                point2.Longitude
-            );
+                new GeoPoint(point1.Latitude, point1.Longitude),
+                new GeoPoint(point2.Latitude, point2.Longitude));
 
             totalDistance += distance;
         }

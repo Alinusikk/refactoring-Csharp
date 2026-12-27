@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
 using CourierManagementSystem.Api.Services;
 using Moq;
@@ -33,13 +34,13 @@ public class RouteCalculationBoundaryTests
     public async Task DistanceBoundaries_UseCeilingAndLoadingTime(int meters, int expected)
     {
         decimal distance = meters / 1000m;
-        _map.Setup(x => x.CalculateDistanceAsync(1, 11, 1, 11)).ReturnsAsync(distance);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(1, 11))).ReturnsAsync(distance);
         var result = await Service.CalculateRouteAsync(Route(1, 1));
         Assert.Equal(Math.Round(distance, 2), result.DistanceKm);
         Assert.Equal(expected, result.DurationMinutes);
         Assert.NotNull(result.SuggestedTime);
         Assert.Equal(result.SuggestedTime!.Start.AddMinutes(expected), result.SuggestedTime.End);
-        _map.Verify(x => x.CalculateDistanceAsync(1, 11, 1, 11), Times.Once);
+        _map.Verify(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(1, 11)), Times.Once);
         _map.VerifyNoOtherCalls();
     }
 
@@ -47,37 +48,37 @@ public class RouteCalculationBoundaryTests
     public async Task ThreePoints_VisitsAdjacentPairsInOrder()
     {
         var sequence = new MockSequence();
-        _map.InSequence(sequence).Setup(x => x.CalculateDistanceAsync(1, 11, 2, 12)).ReturnsAsync(2m);
-        _map.InSequence(sequence).Setup(x => x.CalculateDistanceAsync(2, 12, 3, 13)).ReturnsAsync(4m);
+        _map.InSequence(sequence).Setup(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(2, 12))).ReturnsAsync(2m);
+        _map.InSequence(sequence).Setup(x => x.CalculateDistanceAsync(new GeoPoint(2, 12), new GeoPoint(3, 13))).ReturnsAsync(4m);
         var result = await Service.CalculateRouteAsync(Route(1, 2, 3));
         Assert.Equal(6m, result.DistanceKm);
         Assert.Equal(24, result.DurationMinutes);
-        _map.Verify(x => x.CalculateDistanceAsync(1, 11, 2, 12), Times.Once);
-        _map.Verify(x => x.CalculateDistanceAsync(2, 12, 3, 13), Times.Once);
+        _map.Verify(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(2, 12)), Times.Once);
+        _map.Verify(x => x.CalculateDistanceAsync(new GeoPoint(2, 12), new GeoPoint(3, 13)), Times.Once);
         _map.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task FourPoints_SumsThreeDifferentDistances()
     {
-        _map.Setup(x => x.CalculateDistanceAsync(1, 11, 2, 12)).ReturnsAsync(1m);
-        _map.Setup(x => x.CalculateDistanceAsync(2, 12, 3, 13)).ReturnsAsync(2m);
-        _map.Setup(x => x.CalculateDistanceAsync(3, 13, 4, 14)).ReturnsAsync(3m);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(2, 12))).ReturnsAsync(1m);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(2, 12), new GeoPoint(3, 13))).ReturnsAsync(2m);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(3, 13), new GeoPoint(4, 14))).ReturnsAsync(3m);
         var result = await Service.CalculateRouteAsync(Route(1, 2, 3, 4));
         Assert.Equal(6m, result.DistanceKm);
         Assert.Equal(29, result.DurationMinutes);
-        _map.Verify(x => x.CalculateDistanceAsync(It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()), Times.Exactly(3));
+        _map.Verify(x => x.CalculateDistanceAsync(It.IsAny<GeoPoint>(), It.IsAny<GeoPoint>()), Times.Exactly(3));
     }
 
     [Fact]
     public async Task SecondSegmentFails_StopsBeforeThirdSegment()
     {
         var error = new TimeoutException();
-        _map.Setup(x => x.CalculateDistanceAsync(1, 11, 2, 12)).ReturnsAsync(1m);
-        _map.Setup(x => x.CalculateDistanceAsync(2, 12, 3, 13)).ThrowsAsync(error);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(2, 12))).ReturnsAsync(1m);
+        _map.Setup(x => x.CalculateDistanceAsync(new GeoPoint(2, 12), new GeoPoint(3, 13))).ThrowsAsync(error);
         Assert.Same(error, await Assert.ThrowsAsync<TimeoutException>(() => Service.CalculateRouteAsync(Route(1, 2, 3, 4))));
-        _map.Verify(x => x.CalculateDistanceAsync(1, 11, 2, 12), Times.Once);
-        _map.Verify(x => x.CalculateDistanceAsync(2, 12, 3, 13), Times.Once);
+        _map.Verify(x => x.CalculateDistanceAsync(new GeoPoint(1, 11), new GeoPoint(2, 12)), Times.Once);
+        _map.Verify(x => x.CalculateDistanceAsync(new GeoPoint(2, 12), new GeoPoint(3, 13)), Times.Once);
         _map.VerifyNoOtherCalls();
     }
 }

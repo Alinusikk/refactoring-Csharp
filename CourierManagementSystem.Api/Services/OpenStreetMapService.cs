@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using System.Text.Json;
 
 namespace CourierManagementSystem.Api.Services;
@@ -13,8 +14,11 @@ public class OpenStreetMapService : IOpenStreetMapService
         _logger = logger;
     }
 
-    public async Task<decimal> CalculateDistanceAsync(decimal lat1, decimal lon1, decimal lat2, decimal lon2)
+    public async Task<decimal> CalculateDistanceAsync(GeoPoint start, GeoPoint end)
     {
+        var (lat1, lon1) = start;
+        var (lat2, lon2) = end;
+
         try
         {
             var url = $"http://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false";
