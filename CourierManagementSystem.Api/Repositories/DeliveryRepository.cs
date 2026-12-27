@@ -7,10 +7,12 @@ namespace CourierManagementSystem.Api.Repositories;
 public class DeliveryRepository : IDeliveryRepository
 {
     private readonly ApplicationDbContext _context;
+    private readonly DeliveryScheduleQueries _scheduleQueries;
 
-    public DeliveryRepository(ApplicationDbContext context)
+    public DeliveryRepository(ApplicationDbContext context, DeliveryScheduleQueries scheduleQueries)
     {
         _context = context;
+        _scheduleQueries = scheduleQueries;
     }
 
     public async Task<List<Delivery>> GetAllAsync()
@@ -117,29 +119,14 @@ public class DeliveryRepository : IDeliveryRepository
             .ToListAsync();
     }
 
-    public async Task<bool> ExistsCourierTimeConflictAsync(long courierId, DateOnly date, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public Task<bool> ExistsCourierTimeConflictAsync(long courierId, DateOnly date, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
     {
-        var query = _context.Deliveries
-            .Where(d => d.CourierId == courierId &&
-                       d.DeliveryDate == date &&
-                       (d.Status == DeliveryStatus.planned || d.Status == DeliveryStatus.in_progress) &&
-                       ((d.TimeStart < endTime && d.TimeEnd > startTime)));
-
-        if (excludeDeliveryId.HasValue)
-        {
-            query = query.Where(d => d.Id != excludeDeliveryId.Value);
-        }
-
-        return await query.AnyAsync();
+        return _scheduleQueries.ExistsCourierTimeConflictAsync(courierId, date, startTime, endTime, excludeDeliveryId);
     }
 
-    public async Task<List<Delivery>> GetActiveByCourierAndDateAsync(long courierId, DateOnly date)
+    public Task<List<Delivery>> GetActiveByCourierAndDateAsync(long courierId, DateOnly date)
     {
-        return await _context.Deliveries
-            .Where(d => d.CourierId == courierId &&
-                       d.DeliveryDate == date &&
-                       (d.Status == DeliveryStatus.planned || d.Status == DeliveryStatus.in_progress))
-            .ToListAsync();
+        return _scheduleQueries.GetActiveByCourierAndDateAsync(courierId, date);
     }
 
     public async Task<List<Delivery>> GetByDateRangeAndFiltersAsync(DateOnly? dateFrom, DateOnly? dateTo, long? courierId, DeliveryStatus? status)
@@ -162,29 +149,14 @@ public class DeliveryRepository : IDeliveryRepository
         return await query.ToListAsync();
     }
 
-    public async Task<List<Delivery>> GetByDateOrderByTimeAsync(DateOnly date)
+    public Task<List<Delivery>> GetByDateOrderByTimeAsync(DateOnly date)
     {
-        return await _context.Deliveries
-            .Where(d => d.DeliveryDate == date)
-            .OrderBy(d => d.TimeStart)
-            .ThenBy(d => d.TimeEnd)
-            .ToListAsync();
+        return _scheduleQueries.GetByDateOrderByTimeAsync(date);
     }
 
-    public async Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DateOnly date, long vehicleId, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
+    public Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DateOnly date, long vehicleId, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null)
     {
-        var query = _context.Deliveries
-            .Where(d => d.DeliveryDate == date &&
-                       d.VehicleId == vehicleId &&
-                       (d.Status == DeliveryStatus.planned || d.Status == DeliveryStatus.in_progress) &&
-                       ((d.TimeStart < endTime && d.TimeEnd > startTime)));
-
-        if (excludeDeliveryId.HasValue)
-        {
-            query = query.Where(d => d.Id != excludeDeliveryId.Value);
-        }
-
-        return await query.ToListAsync();
+        return _scheduleQueries.GetByDateVehicleAndOverlappingTimeAsync(date, vehicleId, startTime, endTime, excludeDeliveryId);
     }
 
     public async Task<List<Delivery>> GetByProductIdAsync(long productId)
