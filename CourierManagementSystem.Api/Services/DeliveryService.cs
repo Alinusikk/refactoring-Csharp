@@ -37,43 +37,41 @@ public class DeliveryService : IDeliveryService
 
     public async Task<List<DeliveryDto>> GetAllDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status)
     {
-        List<Delivery> deliveries;
-
-        if (date.HasValue && courierId.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(date.Value, courierId.Value);
-        }
-        else if (date.HasValue && status.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndStatusWithDetailsAsync(date.Value, status.Value);
-        }
-        else if (date.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateWithDetailsAsync(date.Value);
-        }
-        else if (courierId.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByCourierWithDetailsAsync(courierId.Value);
-        }
-        else if (status.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByStatusWithDetailsAsync(status.Value);
-        }
-        else
-        {
-            deliveries = await _deliveryRepository.GetAllAsync();
-            // Load details manually for all deliveries
-            var deliveryIds = deliveries.Select(d => d.Id).ToList();
-            deliveries = new List<Delivery>();
-            foreach (var id in deliveryIds)
-            {
-                var delivery = await _deliveryRepository.GetByIdWithDetailsAsync(id);
-                if (delivery != null)
-                    deliveries.Add(delivery);
-            }
-        }
-
+        var deliveries = await SelectDeliveriesAsync(date, courierId, status);
         return deliveries.Select(DeliveryDto.From).ToList();
+    }
+
+    private Task<List<Delivery>> SelectDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status)
+    {
+        return (date, courierId, status) switch
+        {
+            ({ } day, { } courier, _) =>
+                _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courier),
+            ({ } day, _, { } state) =>
+                _deliveryRepository.GetByDeliveryDateAndStatusWithDetailsAsync(day, state),
+            ({ } day, _, _) =>
+                _deliveryRepository.GetByDeliveryDateWithDetailsAsync(day),
+            (_, { } courier, _) =>
+                _deliveryRepository.GetByCourierWithDetailsAsync(courier),
+            (_, _, { } state) =>
+                _deliveryRepository.GetByStatusWithDetailsAsync(state),
+            _ => LoadAllDeliveryDetailsAsync()
+        };
+    }
+
+    private async Task<List<Delivery>> LoadAllDeliveryDetailsAsync()
+    {
+        var deliveries = await _deliveryRepository.GetAllAsync();
+        var deliveryIds = deliveries.Select(d => d.Id).ToList();
+        var result = new List<Delivery>();
+        foreach (var id in deliveryIds)
+        {
+            var delivery = await _deliveryRepository.GetByIdWithDetailsAsync(id);
+            if (delivery != null)
+                result.Add(delivery);
+        }
+
+        return result;
     }
 
     public async Task<DeliveryDto> GetDeliveryByIdAsync(long id)
