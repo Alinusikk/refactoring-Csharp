@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Repositories;
@@ -32,7 +33,7 @@ public class CourierServiceTest
             .ReturnsAsync(deliveries);
 
         // Act
-        var result = await _courierService.GetCourierDeliveriesAsync(1, null, null, null, null);
+        var result = await _courierService.GetCourierDeliveriesAsync(1, new CourierDeliveryFilter(null, null, null, null));
 
         // Assert
         Assert.NotNull(result);
@@ -53,7 +54,7 @@ public class CourierServiceTest
             .ReturnsAsync(deliveries);
 
         // Act
-        var result = await _courierService.GetCourierDeliveriesAsync(1, date, null, null, null);
+        var result = await _courierService.GetCourierDeliveriesAsync(1, new CourierDeliveryFilter(date, null, null, null));
 
         // Assert
         Assert.NotNull(result);
@@ -76,7 +77,7 @@ public class CourierServiceTest
             .ReturnsAsync(deliveries);
 
         // Act
-        var result = await _courierService.GetCourierDeliveriesAsync(1, null, null, dateFrom, dateTo);
+        var result = await _courierService.GetCourierDeliveriesAsync(1, new CourierDeliveryFilter(null, null, dateFrom, dateTo));
 
         // Assert
         Assert.NotNull(result);
@@ -96,7 +97,7 @@ public class CourierServiceTest
             .ReturnsAsync(deliveries);
 
         // Act
-        var result = await _courierService.GetCourierDeliveriesAsync(1, null, DeliveryStatus.planned, null, null);
+        var result = await _courierService.GetCourierDeliveriesAsync(1, new CourierDeliveryFilter(null, DeliveryStatus.planned, null, null));
 
         // Assert
         Assert.NotNull(result);

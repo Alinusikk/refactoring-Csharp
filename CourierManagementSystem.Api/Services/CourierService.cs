@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.DTOs;
 using CourierManagementSystem.Api.Models.Entities;
@@ -17,16 +18,13 @@ public class CourierService : ICourierService
 
     public async Task<List<CourierDeliveryResponse>> GetCourierDeliveriesAsync(
         long courierId,
-        DateOnly? date,
-        DeliveryStatus? status,
-        DateOnly? dateFrom,
-        DateOnly? dateTo)
+        CourierDeliveryFilter filter)
     {
-        var deliveries = await SelectCourierDeliveriesAsync(courierId, date, dateFrom, dateTo);
+        var deliveries = await SelectCourierDeliveriesAsync(courierId, filter);
 
-        if (status.HasValue)
+        if (filter.Status.HasValue)
         {
-            deliveries = deliveries.Where(d => d.Status == status.Value).ToList();
+            deliveries = deliveries.Where(d => d.Status == filter.Status.Value).ToList();
         }
 
         return deliveries.Select(d => new CourierDeliveryResponse
@@ -46,14 +44,14 @@ public class CourierService : ICourierService
     }
 
     private Task<List<Delivery>> SelectCourierDeliveriesAsync(
-        long courierId, DateOnly? date, DateOnly? dateFrom, DateOnly? dateTo)
+        long courierId, CourierDeliveryFilter filter)
     {
-        if (dateFrom is { } from && dateTo is { } to)
+        if (filter.DateFrom is { } from && filter.DateTo is { } to)
         {
             return _deliveryRepository.GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(courierId, from, to);
         }
 
-        if (date is { } day)
+        if (filter.Date is { } day)
         {
             return _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courierId);
         }
