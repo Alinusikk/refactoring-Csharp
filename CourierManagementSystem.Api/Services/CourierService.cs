@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.DTOs;
 using CourierManagementSystem.Api.Models.Entities;
@@ -17,31 +18,13 @@ public class CourierService : ICourierService
 
     public async Task<List<CourierDeliveryResponse>> GetCourierDeliveriesAsync(
         long courierId,
-        DateOnly? date,
-        DeliveryStatus? status,
-        DateOnly? dateFrom,
-        DateOnly? dateTo)
+        CourierDeliveryFilter filter)
     {
-        List<Delivery> deliveries;
+        var deliveries = await SelectCourierDeliveriesAsync(courierId, filter);
 
-        if (dateFrom.HasValue && dateTo.HasValue)
+        if (filter.Status.HasValue)
         {
-            deliveries = await _deliveryRepository.GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(
-                courierId, dateFrom.Value, dateTo.Value);
-        }
-        else if (date.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(
-                date.Value, courierId);
-        }
-        else
-        {
-            deliveries = await _deliveryRepository.GetByCourierWithDetailsAsync(courierId);
-        }
-
-        if (status.HasValue)
-        {
-            deliveries = deliveries.Where(d => d.Status == status.Value).ToList();
+            deliveries = deliveries.Where(d => d.Status == filter.Status.Value).ToList();
         }
 
         return deliveries.Select(d => new CourierDeliveryResponse
@@ -58,6 +41,22 @@ public class CourierService : ICourierService
                 .Select(DeliveryPointDto.From)
                 .ToList()
         }).ToList();
+    }
+
+    private Task<List<Delivery>> SelectCourierDeliveriesAsync(
+        long courierId, CourierDeliveryFilter filter)
+    {
+        if (filter.DateFrom is { } from && filter.DateTo is { } to)
+        {
+            return _deliveryRepository.GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(courierId, from, to);
+        }
+
+        if (filter.Date is { } day)
+        {
+            return _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courierId);
+        }
+
+        return _deliveryRepository.GetByCourierWithDetailsAsync(courierId);
     }
 
     public async Task<DeliveryDto> GetCourierDeliveryByIdAsync(long courierId, long deliveryId)

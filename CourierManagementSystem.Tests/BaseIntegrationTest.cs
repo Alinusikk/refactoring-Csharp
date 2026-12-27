@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Configuration;
 using CourierManagementSystem.Api.Data;
 using CourierManagementSystem.Api.Models.DTOs;
@@ -311,8 +312,11 @@ public class MockOpenStreetMapService : IOpenStreetMapService
 {
     private const decimal CoordinateTolerance = 0.0001m;
 
-    public Task<decimal> CalculateDistanceAsync(decimal lat1, decimal lon1, decimal lat2, decimal lon2)
+    public Task<decimal> CalculateDistanceAsync(GeoPoint start, GeoPoint end)
     {
+        var (lat1, lon1) = start;
+        var (lat2, lon2) = end;
+
         if (IsRoute(lat1, lon1, lat2, lon2, 55.7558m, 37.6176m, 59.9311m, 30.3609m))
         {
             return Task.FromResult(635.0m);

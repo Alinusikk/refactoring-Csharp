@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -31,7 +32,7 @@ public class CourierController : ControllerBase
             return Unauthorized();
         }
 
-        var deliveries = await _courierService.GetCourierDeliveriesAsync(courierId, date, status, dateFrom, dateTo);
+        var deliveries = await _courierService.GetCourierDeliveriesAsync(courierId, new CourierDeliveryFilter(date, status, dateFrom, dateTo));
         return Ok(deliveries);
     }
 

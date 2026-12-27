@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.DTOs;
 using CourierManagementSystem.Api.Models.Entities;
@@ -13,8 +14,7 @@ public class DeliveryService : IDeliveryService
     private readonly IUserRepository _userRepository;
     private readonly IVehicleRepository _vehicleRepository;
     private readonly IProductRepository _productRepository;
-    private readonly IDeliveryPointRepository _deliveryPointRepository;
-    private readonly IDeliveryPointProductRepository _deliveryPointProductRepository;
+    private readonly DeliveryPointWriter _deliveryPointWriter;
     private readonly IOpenStreetMapService _openStreetMapService;
 
     public DeliveryService(
@@ -22,58 +22,54 @@ public class DeliveryService : IDeliveryService
         IUserRepository userRepository,
         IVehicleRepository vehicleRepository,
         IProductRepository productRepository,
-        IDeliveryPointRepository deliveryPointRepository,
-        IDeliveryPointProductRepository deliveryPointProductRepository,
+        DeliveryPointWriter deliveryPointWriter,
         IOpenStreetMapService openStreetMapService)
     {
         _deliveryRepository = deliveryRepository;
         _userRepository = userRepository;
         _vehicleRepository = vehicleRepository;
         _productRepository = productRepository;
-        _deliveryPointRepository = deliveryPointRepository;
-        _deliveryPointProductRepository = deliveryPointProductRepository;
+        _deliveryPointWriter = deliveryPointWriter;
         _openStreetMapService = openStreetMapService;
     }
 
-    public async Task<List<DeliveryDto>> GetAllDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status)
+    public async Task<List<DeliveryDto>> GetAllDeliveriesAsync(DeliveryFilter filter)
     {
-        List<Delivery> deliveries;
-
-        if (date.HasValue && courierId.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(date.Value, courierId.Value);
-        }
-        else if (date.HasValue && status.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndStatusWithDetailsAsync(date.Value, status.Value);
-        }
-        else if (date.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateWithDetailsAsync(date.Value);
-        }
-        else if (courierId.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByCourierWithDetailsAsync(courierId.Value);
-        }
-        else if (status.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByStatusWithDetailsAsync(status.Value);
-        }
-        else
-        {
-            deliveries = await _deliveryRepository.GetAllAsync();
-            // Load details manually for all deliveries
-            var deliveryIds = deliveries.Select(d => d.Id).ToList();
-            deliveries = new List<Delivery>();
-            foreach (var id in deliveryIds)
-            {
-                var delivery = await _deliveryRepository.GetByIdWithDetailsAsync(id);
-                if (delivery != null)
-                    deliveries.Add(delivery);
-            }
-        }
-
+        var deliveries = await SelectDeliveriesAsync(filter);
         return deliveries.Select(DeliveryDto.From).ToList();
+    }
+
+    private Task<List<Delivery>> SelectDeliveriesAsync(DeliveryFilter filter)
+    {
+        return (filter.Date, filter.CourierId, filter.Status) switch
+        {
+            ({ } day, { } courier, _) =>
+                _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courier),
+            ({ } day, _, { } state) =>
+                _deliveryRepository.GetByDeliveryDateAndStatusWithDetailsAsync(day, state),
+            ({ } day, _, _) =>
+                _deliveryRepository.GetByDeliveryDateWithDetailsAsync(day),
+            (_, { } courier, _) =>
+                _deliveryRepository.GetByCourierWithDetailsAsync(courier),
+            (_, _, { } state) =>
+                _deliveryRepository.GetByStatusWithDetailsAsync(state),
+            _ => LoadAllDeliveryDetailsAsync()
+        };
+    }
+
+    private async Task<List<Delivery>> LoadAllDeliveryDetailsAsync()
+    {
+        var deliveries = await _deliveryRepository.GetAllAsync();
+        var deliveryIds = deliveries.Select(d => d.Id).ToList();
+        var result = new List<Delivery>();
+        foreach (var id in deliveryIds)
+        {
+            var delivery = await _deliveryRepository.GetByIdWithDetailsAsync(id);
+            if (delivery != null)
+                result.Add(delivery);
+        }
+
+        return result;
     }
 
     public async Task<DeliveryDto> GetDeliveryByIdAsync(long id)
@@ -112,7 +108,7 @@ public class DeliveryService : IDeliveryService
         await _deliveryRepository.CreateAsync(delivery);
         await _deliveryRepository.SaveChangesAsync();
 
-        await CreateDeliveryPointsAsync(delivery.Id, request.Points);
+        await _deliveryPointWriter.CreateAsync(delivery.Id, request.Points);
 
         var createdDelivery = await _deliveryRepository.GetByIdWithDetailsAsync(delivery.Id);
         return DeliveryDto.From(createdDelivery!);
@@ -149,10 +145,7 @@ public class DeliveryService : IDeliveryService
         delivery.TimeEnd = request.TimeEnd;
         delivery.UpdatedAt = DateTime.UtcNow;
 
-        await _deliveryPointRepository.DeleteByDeliveryIdAsync(delivery.Id);
-        await _deliveryPointRepository.SaveChangesAsync();
-
-        await CreateDeliveryPointsAsync(delivery.Id, request.Points);
+        await _deliveryPointWriter.ReplaceAsync(delivery.Id, request.Points);
 
         await _deliveryRepository.UpdateAsync(delivery);
         await _deliveryRepository.SaveChangesAsync();
@@ -190,109 +183,121 @@ public class DeliveryService : IDeliveryService
 
         foreach (var (date, routes) in request.DeliveryData)
         {
-            var resultByDate = new GenerationResultByDate
-            {
-                GeneratedCount = 0,
-                Deliveries = new List<DeliveryDto>(),
-                Warnings = new List<string>()
-            };
-
-            var couriers = await _userRepository.GetAllCouriersAsync();
-            var vehicles = await _vehicleRepository.GetAllAsync();
-
-            if (!couriers.Any())
-            {
-                resultByDate.Warnings.Add("Нет доступных курьеров");
-            }
-
-            if (!vehicles.Any())
-            {
-                resultByDate.Warnings.Add("Нет доступных машин");
-            }
-
-            var routeIndex = 0;
-
-            foreach (var route in routes)
-            {
-                if (!couriers.Any() || !vehicles.Any())
-                {
-                    resultByDate.Warnings.Add("Недостаточно ресурсов для создания доставок");
-                    break;
-                }
-
-                if (routeIndex >= 9)
-                {
-                    resultByDate.Warnings.Add("Слишком много маршрутов для одного дня");
-                    break;
-                }
-
-                var courier = couriers[routeIndex % couriers.Count];
-                var vehicle = vehicles[routeIndex % vehicles.Count];
-
-                var timeStart = new TimeOnly(9, 0).AddHours(routeIndex);
-                var timeEnd = new TimeOnly(18, 0);
-
-                var points = route.Route
-                    .Select((point, index) => new DeliveryPointRequest
-                    {
-                        Sequence = point.Sequence ?? index + 1,
-                        Latitude = point.Latitude,
-                        Longitude = point.Longitude,
-                        Products = ((point.Products != null && point.Products.Any()) ? point.Products : route.Products)
-                            .Select(prod => new DeliveryProductRequest
-                            {
-                                ProductId = prod.ProductId,
-                                Quantity = prod.Quantity
-                            })
-                            .ToList()
-                    })
-                    .ToList();
-
-                if (!points.Any() || points.All(p => p.Products == null || !p.Products.Any()))
-                {
-                    resultByDate.Warnings.Add("Маршрут пропущен: отсутствуют товары для доставки");
-                    routeIndex++;
-                    continue;
-                }
-
-                var deliveryRequest = new DeliveryRequest
-                {
-                    CourierId = courier.Id,
-                    VehicleId = vehicle.Id,
-                    DeliveryDate = date,
-                    TimeStart = timeStart,
-                    TimeEnd = timeEnd,
-                    Points = points
-                };
-
-                try
-                {
-                    var delivery = await CreateDeliveryAsync(deliveryRequest, createdByUserId);
-                    resultByDate.Deliveries.Add(delivery);
-                    resultByDate.GeneratedCount++;
-                    response.TotalGenerated++;
-                }
-                catch (ValidationException vex)
-                {
-                    resultByDate.Warnings.Add($"Ошибка валидации: {vex.Message}");
-                }
-                catch (Exception ex)
-                {
-                    resultByDate.Warnings.Add($"Не удалось создать доставку: {ex.Message}");
-                }
-
-                routeIndex++;
-            }
-
-            if (resultByDate.Warnings.Count == 0)
-            {
-                resultByDate.Warnings = null;
-            }
-
+            var resultByDate = await GenerateForDateAsync(date, routes, createdByUserId);
+            response.TotalGenerated += resultByDate.GeneratedCount;
             response.ByDate[date] = resultByDate;
         }
 
         return response;
+    }
+
+    private async Task<GenerationResultByDate> GenerateForDateAsync(
+        DateOnly date, List<RouteWithProducts> routes, long createdByUserId)
+    {
+        var resultByDate = new GenerationResultByDate
+        {
+            GeneratedCount = 0,
+            Deliveries = new List<DeliveryDto>(),
+            Warnings = new List<string>()
+        };
+
+        var couriers = await _userRepository.GetAllCouriersAsync();
+        var vehicles = await _vehicleRepository.GetAllAsync();
+
+        if (!couriers.Any())
+        {
+            resultByDate.Warnings.Add("Нет доступных курьеров");
+        }
+
+        if (!vehicles.Any())
+        {
+            resultByDate.Warnings.Add("Нет доступных машин");
+        }
+
+        var routeIndex = 0;
+
+        foreach (var route in routes)
+        {
+            if (!couriers.Any() || !vehicles.Any())
+            {
+                resultByDate.Warnings.Add("Недостаточно ресурсов для создания доставок");
+                break;
+            }
+
+            if (routeIndex >= 9)
+            {
+                resultByDate.Warnings.Add("Слишком много маршрутов для одного дня");
+                break;
+            }
+
+            var courier = couriers[routeIndex % couriers.Count];
+            var vehicle = vehicles[routeIndex % vehicles.Count];
+
+            var timeStart = new TimeOnly(9, 0).AddHours(routeIndex);
+            var timeEnd = new TimeOnly(18, 0);
+
+            var points = BuildRoutePoints(route);
+
+            if (!points.Any() || points.All(p => p.Products == null || !p.Products.Any()))
+            {
+                resultByDate.Warnings.Add("Маршрут пропущен: отсутствуют товары для доставки");
+                routeIndex++;
+                continue;
+            }
+
+            var deliveryRequest = new DeliveryRequest
+            {
+                CourierId = courier.Id,
+                VehicleId = vehicle.Id,
+                DeliveryDate = date,
+                TimeStart = timeStart,
+                TimeEnd = timeEnd,
+                Points = points
+            };
+
+            try
+            {
+                var delivery = await CreateDeliveryAsync(deliveryRequest, createdByUserId);
+                resultByDate.Deliveries.Add(delivery);
+                resultByDate.GeneratedCount++;
+            }
+            catch (ValidationException vex)
+            {
+                resultByDate.Warnings.Add($"Ошибка валидации: {vex.Message}");
+            }
+            catch (Exception ex)
+            {
+                resultByDate.Warnings.Add($"Не удалось создать доставку: {ex.Message}");
+            }
+
+            routeIndex++;
+        }
+
+        if (resultByDate.Warnings.Count == 0)
+        {
+            resultByDate.Warnings = null;
+        }
+
+        return resultByDate;
+    }
+
+    private static List<DeliveryPointRequest> BuildRoutePoints(RouteWithProducts route)
+    {
+        return route.Route
+            .Select((point, index) => new DeliveryPointRequest
+            {
+                Sequence = point.Sequence ?? index + 1,
+                Latitude = point.Latitude,
+                Longitude = point.Longitude,
+                Products = ((point.Products != null && point.Products.Any()) ? point.Products : route.Products)
+                    .Select(prod => new DeliveryProductRequest
+                    {
+                        ProductId = prod.ProductId,
+                        Quantity = prod.Quantity
+                    })
+                    .ToList()
+            })
+            .ToList();
     }
 
     private async Task<User> EnsureCourierAsync(long? courierId)
@@ -352,10 +357,8 @@ public class DeliveryService : IDeliveryService
         var lastPoint = request.Points.Last();
 
         var distance = await _openStreetMapService.CalculateDistanceAsync(
-            firstPoint.Latitude,
-            firstPoint.Longitude,
-            lastPoint.Latitude,
-            lastPoint.Longitude);
+            new GeoPoint(firstPoint.Latitude, firstPoint.Longitude),
+            new GeoPoint(lastPoint.Latitude, lastPoint.Longitude));
 
         const decimal speedKmPerHour = 60m;
         var requiredHours = distance / speedKmPerHour;
@@ -373,6 +376,32 @@ public class DeliveryService : IDeliveryService
     }
 
     private async Task ValidateVehicleCapacityAsync(DeliveryRequest request, Vehicle vehicle, long? excludeDeliveryId)
+    {
+        var productQuantities = CollectProductQuantities(request);
+        var (totalWeight, totalVolume) = await CalculateNewLoadAsync(productQuantities);
+        var (existingWeight, existingVolume) = await CalculateExistingLoadAsync(request, vehicle.Id, excludeDeliveryId);
+
+        var totalRequiredWeight = existingWeight + totalWeight;
+        var totalRequiredVolume = existingVolume + totalVolume;
+
+        if (totalRequiredWeight > vehicle.MaxWeight)
+        {
+            throw new ValidationException(
+                $"Превышена грузоподъемность машины в период {request.TimeStart}-{request.TimeEnd}. " +
+                $"Максимум: {vehicle.MaxWeight} кг, требуется: {totalRequiredWeight} кг " +
+                $"(пересекающиеся доставки: {existingWeight} кг, новые: {totalWeight} кг)");
+        }
+
+        if (totalRequiredVolume > vehicle.MaxVolume)
+        {
+            throw new ValidationException(
+                $"Превышен объем машины в период {request.TimeStart}-{request.TimeEnd}. " +
+                $"Максимум: {vehicle.MaxVolume} м³, требуется: {totalRequiredVolume} м³ " +
+                $"(пересекающиеся доставки: {existingVolume} м³, новые: {totalVolume} м³)");
+        }
+    }
+
+    private static Dictionary<long, int> CollectProductQuantities(DeliveryRequest request)
     {
         if (!request.Points.Any())
         {
@@ -406,6 +435,11 @@ public class DeliveryService : IDeliveryService
             throw new ValidationException("Товары для доставки не указаны");
         }
 
+        return productQuantities;
+    }
+
+    private async Task<(decimal Weight, decimal Volume)> CalculateNewLoadAsync(Dictionary<long, int> productQuantities)
+    {
         decimal totalWeight = 0m;
         decimal totalVolume = 0m;
 
@@ -421,14 +455,18 @@ public class DeliveryService : IDeliveryService
             totalVolume += product.GetVolume() * kvp.Value;
         }
 
+        return (totalWeight, totalVolume);
+    }
+
+    private async Task<(decimal Weight, decimal Volume)> CalculateExistingLoadAsync(
+        DeliveryRequest request, long vehicleId, long? excludeDeliveryId)
+    {
         decimal existingWeight = 0m;
         decimal existingVolume = 0m;
 
         var overlappingDeliveries = await _deliveryRepository.GetByDateVehicleAndOverlappingTimeAsync(
-            request.DeliveryDate,
-            vehicle.Id,
-            request.TimeStart,
-            request.TimeEnd,
+            new DeliveryWindow(request.DeliveryDate, request.TimeStart, request.TimeEnd),
+            vehicleId,
             excludeDeliveryId);
 
         foreach (var delivery in overlappingDeliveries)
@@ -449,62 +487,6 @@ public class DeliveryService : IDeliveryService
             }
         }
 
-        var totalRequiredWeight = existingWeight + totalWeight;
-        var totalRequiredVolume = existingVolume + totalVolume;
-
-        if (totalRequiredWeight > vehicle.MaxWeight)
-        {
-            throw new ValidationException(
-                $"Превышена грузоподъемность машины в период {request.TimeStart}-{request.TimeEnd}. " +
-                $"Максимум: {vehicle.MaxWeight} кг, требуется: {totalRequiredWeight} кг " +
-                $"(пересекающиеся доставки: {existingWeight} кг, новые: {totalWeight} кг)");
-        }
-
-        if (totalRequiredVolume > vehicle.MaxVolume)
-        {
-            throw new ValidationException(
-                $"Превышен объем машины в период {request.TimeStart}-{request.TimeEnd}. " +
-                $"Максимум: {vehicle.MaxVolume} м³, требуется: {totalRequiredVolume} м³ " +
-                $"(пересекающиеся доставки: {existingVolume} м³, новые: {totalVolume} м³)");
-        }
-    }
-
-    private async Task CreateDeliveryPointsAsync(long deliveryId, List<DeliveryPointRequest> points)
-    {
-        var nextSequence = 1;
-
-        foreach (var pointRequest in points)
-        {
-            var sequence = pointRequest.Sequence ?? nextSequence;
-            nextSequence = sequence + 1;
-
-            var deliveryPoint = new DeliveryPoint
-            {
-                DeliveryId = deliveryId,
-                Sequence = sequence,
-                Latitude = pointRequest.Latitude,
-                Longitude = pointRequest.Longitude
-            };
-
-            await _deliveryPointRepository.CreateAsync(deliveryPoint);
-            await _deliveryPointRepository.SaveChangesAsync();
-
-            if (pointRequest.Products.Any())
-            {
-                foreach (var productRequest in pointRequest.Products)
-                {
-                    var deliveryPointProduct = new DeliveryPointProduct
-                    {
-                        DeliveryPointId = deliveryPoint.Id,
-                        ProductId = productRequest.ProductId,
-                        Quantity = productRequest.Quantity
-                    };
-
-                    await _deliveryPointProductRepository.CreateAsync(deliveryPointProduct);
-                }
-
-                await _deliveryPointProductRepository.SaveChangesAsync();
-            }
-        }
+        return (existingWeight, existingVolume);
     }
 }

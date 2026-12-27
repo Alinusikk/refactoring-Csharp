@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.DTOs;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
@@ -7,7 +8,7 @@ namespace CourierManagementSystem.Api.Services;
 
 public interface IDeliveryService
 {
-    Task<List<DeliveryDto>> GetAllDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status);
+    Task<List<DeliveryDto>> GetAllDeliveriesAsync(DeliveryFilter filter);
     Task<DeliveryDto> GetDeliveryByIdAsync(long id);
     Task<DeliveryDto> CreateDeliveryAsync(DeliveryRequest request, long createdByUserId);
     Task<DeliveryDto> UpdateDeliveryAsync(long id, DeliveryRequest request);

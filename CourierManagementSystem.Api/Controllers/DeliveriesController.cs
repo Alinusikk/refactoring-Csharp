@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
 using CourierManagementSystem.Api.Services;
@@ -26,7 +27,7 @@ public class DeliveriesController : ControllerBase
         [FromQuery] long? courierId,
         [FromQuery] DeliveryStatus? status)
     {
-        var deliveries = await _deliveryService.GetAllDeliveriesAsync(date, courierId, status);
+        var deliveries = await _deliveryService.GetAllDeliveriesAsync(new DeliveryFilter(date, courierId, status));
         return Ok(deliveries);
     }
 

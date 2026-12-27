@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.Entities;
 
 namespace CourierManagementSystem.Api.Repositories;
@@ -19,11 +20,11 @@ public interface IDeliveryRepository
     Task<List<Delivery>> GetByDeliveryDateAndStatusWithDetailsAsync(DateOnly date, DeliveryStatus status);
     Task<List<Delivery>> GetByCourierIdAndDeliveryDateBetweenAsync(long courierId, DateOnly startDate, DateOnly endDate);
     Task<List<Delivery>> GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(long courierId, DateOnly startDate, DateOnly endDate);
-    Task<bool> ExistsCourierTimeConflictAsync(long courierId, DateOnly date, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null);
+    Task<bool> ExistsCourierTimeConflictAsync(long courierId, DeliveryWindow window, long? excludeDeliveryId = null);
     Task<List<Delivery>> GetActiveByCourierAndDateAsync(long courierId, DateOnly date);
     Task<List<Delivery>> GetByDateRangeAndFiltersAsync(DateOnly? dateFrom, DateOnly? dateTo, long? courierId, DeliveryStatus? status);
     Task<List<Delivery>> GetByDateOrderByTimeAsync(DateOnly date);
-    Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DateOnly date, long vehicleId, TimeOnly startTime, TimeOnly endTime, long? excludeDeliveryId = null);
+    Task<List<Delivery>> GetByDateVehicleAndOverlappingTimeAsync(DeliveryWindow window, long vehicleId, long? excludeDeliveryId = null);
     Task<List<Delivery>> GetByProductIdAsync(long productId);
     Task<Delivery> CreateAsync(Delivery delivery);
     Task<Delivery> UpdateAsync(Delivery delivery);

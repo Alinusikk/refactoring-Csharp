@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
 using CourierManagementSystem.Api.Services;
 using Moq;
@@ -21,7 +22,7 @@ public class RouteServiceTest
     {
         // Arrange
         _osmServiceMock.Setup(s => s.CalculateDistanceAsync(
-            It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()))
+            It.IsAny<GeoPoint>(), It.IsAny<GeoPoint>()))
             .ReturnsAsync(10.5m);
 
         var request = new RouteCalculationRequest
@@ -87,7 +88,7 @@ public class RouteServiceTest
     {
         // Arrange
         _osmServiceMock.Setup(s => s.CalculateDistanceAsync(
-            It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()))
+            It.IsAny<GeoPoint>(), It.IsAny<GeoPoint>()))
             .ReturnsAsync(10.5m);
 
         var request = new RouteCalculationRequest
@@ -112,7 +113,7 @@ public class RouteServiceTest
 
         // Verify CalculateDistanceAsync was called twice (for 2 segments)
         _osmServiceMock.Verify(s => s.CalculateDistanceAsync(
-            It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()),
+            It.IsAny<GeoPoint>(), It.IsAny<GeoPoint>()),
             Times.Exactly(2));
     }
 
@@ -121,7 +122,7 @@ public class RouteServiceTest
     {
         // Arrange
         _osmServiceMock.Setup(s => s.CalculateDistanceAsync(
-            It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>(), It.IsAny<decimal>()))
+            It.IsAny<GeoPoint>(), It.IsAny<GeoPoint>()))
             .ReturnsAsync(40m); // 40 km distance, 1 hour travel time at 40 km/h
 
         var request = new RouteCalculationRequest

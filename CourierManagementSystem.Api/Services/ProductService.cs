@@ -40,11 +40,7 @@ public class ProductService : IProductService
 
     public async Task<ProductDto> UpdateProductAsync(long id, ProductRequest request)
     {
-        var product = await _productRepository.GetByIdAsync(id);
-        if (product == null)
-        {
-            throw new NotFoundException("Product", id);
-        }
+        var product = await GetProductOrThrowAsync(id);
 
         product.Name = request.Name;
         product.Weight = request.Weight;
@@ -60,13 +56,20 @@ public class ProductService : IProductService
 
     public async Task DeleteProductAsync(long id)
     {
+        var product = await GetProductOrThrowAsync(id);
+
+        await _productRepository.DeleteAsync(product);
+        await _productRepository.SaveChangesAsync();
+    }
+
+    private async Task<Product> GetProductOrThrowAsync(long id)
+    {
         var product = await _productRepository.GetByIdAsync(id);
         if (product == null)
         {
             throw new NotFoundException("Product", id);
         }
 
-        await _productRepository.DeleteAsync(product);
-        await _productRepository.SaveChangesAsync();
+        return product;
     }
 }

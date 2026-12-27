@@ -1,3 +1,4 @@
+using CourierManagementSystem.Api.Models.ValueObjects;
 using CourierManagementSystem.Api.Exceptions;
 using CourierManagementSystem.Api.Models.Entities;
 using CourierManagementSystem.Api.Models.DTOs.Requests;
@@ -34,8 +35,7 @@ public class DeliveryServiceTest
             _userRepositoryMock.Object,
             _vehicleRepositoryMock.Object,
             _productRepositoryMock.Object,
-            _deliveryPointRepositoryMock.Object,
-            _deliveryPointProductRepositoryMock.Object,
+            new DeliveryPointWriter(_deliveryPointRepositoryMock.Object, _deliveryPointProductRepositoryMock.Object),
             _openStreetMapServiceMock.Object
         );
     }
@@ -57,7 +57,7 @@ public class DeliveryServiceTest
             .ReturnsAsync((long id) => deliveries.FirstOrDefault(d => d.Id == id));
 
         // Act
-        var result = await _deliveryService.GetAllDeliveriesAsync(null, null, null);
+        var result = await _deliveryService.GetAllDeliveriesAsync(new DeliveryFilter(null, null, null));
 
         // Assert
         Assert.NotNull(result);
@@ -110,10 +110,8 @@ public class DeliveryServiceTest
             .ReturnsAsync(product);
 
         _deliveryRepositoryMock.Setup(r => r.GetByDateVehicleAndOverlappingTimeAsync(
-                It.IsAny<DateOnly>(),
+                It.IsAny<DeliveryWindow>(),
                 5,
-                It.IsAny<TimeOnly>(),
-                It.IsAny<TimeOnly>(),
                 null))
             .ReturnsAsync(new List<Delivery>());
 
