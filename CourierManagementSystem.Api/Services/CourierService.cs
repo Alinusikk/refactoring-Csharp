@@ -22,22 +22,7 @@ public class CourierService : ICourierService
         DateOnly? dateFrom,
         DateOnly? dateTo)
     {
-        List<Delivery> deliveries;
-
-        if (dateFrom.HasValue && dateTo.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(
-                courierId, dateFrom.Value, dateTo.Value);
-        }
-        else if (date.HasValue)
-        {
-            deliveries = await _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(
-                date.Value, courierId);
-        }
-        else
-        {
-            deliveries = await _deliveryRepository.GetByCourierWithDetailsAsync(courierId);
-        }
+        var deliveries = await SelectCourierDeliveriesAsync(courierId, date, dateFrom, dateTo);
 
         if (status.HasValue)
         {
@@ -58,6 +43,22 @@ public class CourierService : ICourierService
                 .Select(DeliveryPointDto.From)
                 .ToList()
         }).ToList();
+    }
+
+    private Task<List<Delivery>> SelectCourierDeliveriesAsync(
+        long courierId, DateOnly? date, DateOnly? dateFrom, DateOnly? dateTo)
+    {
+        if (dateFrom is { } from && dateTo is { } to)
+        {
+            return _deliveryRepository.GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(courierId, from, to);
+        }
+
+        if (date is { } day)
+        {
+            return _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courierId);
+        }
+
+        return _deliveryRepository.GetByCourierWithDetailsAsync(courierId);
     }
 
     public async Task<DeliveryDto> GetCourierDeliveryByIdAsync(long courierId, long deliveryId)
