@@ -23,7 +23,30 @@ namespace CourierManagementSystem.Api.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // Configure User entity
+            ConfigureUser(modelBuilder);
+            ConfigureVehicle(modelBuilder);
+            ConfigureProduct(modelBuilder);
+            ConfigureDelivery(modelBuilder);
+            ConfigureDeliveryPoint(modelBuilder);
+            ConfigureDeliveryPointProduct(modelBuilder);
+
+            // Seed data for admin user
+            modelBuilder.Entity<User>().HasData(
+                new User
+                {
+                    Id = 1,
+                    Login = "admin",
+                    // BCrypt hash of "admin123" - same as in Liquibase migration
+                    PasswordHash = "$2a$10$z1azzGeYiaHewbX.R5XQb.9WzRldo.ER6S749OswSTtGh.E.FORSG",
+                    Name = "Системный администратор",
+                    Role = UserRole.admin,
+                    CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                }
+            );
+        }
+
+        private static void ConfigureUser(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<User>(entity =>
             {
                 
@@ -35,8 +58,10 @@ namespace CourierManagementSystem.Api.Data
                 entity.Property(u => u.Role)
                     .HasConversion<string>();
             });
+        }
 
-            // Configure Vehicle entity
+        private static void ConfigureVehicle(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<Vehicle>(entity =>
             {
                 entity.ToTable("vehicles");
@@ -50,8 +75,10 @@ namespace CourierManagementSystem.Api.Data
                 entity.Property(v => v.MaxVolume)
                     .HasPrecision(8, 3);
             });
+        }
 
-            // Configure Product entity
+        private static void ConfigureProduct(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<Product>(entity =>
             {
                 entity.ToTable("products");
@@ -68,8 +95,10 @@ namespace CourierManagementSystem.Api.Data
                 entity.Property(p => p.Height)
                     .HasPrecision(6, 2);
             });
+        }
 
-            // Configure Delivery entity
+        private static void ConfigureDelivery(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<Delivery>(entity =>
             {
                 entity.ToTable("deliveries");
@@ -101,8 +130,10 @@ namespace CourierManagementSystem.Api.Data
                     .HasForeignKey(dp => dp.DeliveryId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
+        }
 
-            // Configure DeliveryPoint entity
+        private static void ConfigureDeliveryPoint(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<DeliveryPoint>(entity =>
             {
                 entity.ToTable("delivery_points");
@@ -123,8 +154,10 @@ namespace CourierManagementSystem.Api.Data
                     .HasForeignKey(dpp => dpp.DeliveryPointId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
+        }
 
-            // Configure DeliveryPointProduct entity
+        private static void ConfigureDeliveryPointProduct(ModelBuilder modelBuilder)
+        {
             modelBuilder.Entity<DeliveryPointProduct>(entity =>
             {
                 entity.ToTable("delivery_point_products");
@@ -135,20 +168,6 @@ namespace CourierManagementSystem.Api.Data
                     .HasForeignKey(dpp => dpp.ProductId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
-
-            // Seed data for admin user
-            modelBuilder.Entity<User>().HasData(
-                new User
-                {
-                    Id = 1,
-                    Login = "admin",
-                    // BCrypt hash of "admin123" - same as in Liquibase migration
-                    PasswordHash = "$2a$10$z1azzGeYiaHewbX.R5XQb.9WzRldo.ER6S749OswSTtGh.E.FORSG",
-                    Name = "Системный администратор",
-                    Role = UserRole.admin,
-                    CreatedAt = new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-                }
-            );
         }
     }
 }
