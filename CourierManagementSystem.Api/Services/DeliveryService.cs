@@ -13,8 +13,7 @@ public class DeliveryService : IDeliveryService
     private readonly IUserRepository _userRepository;
     private readonly IVehicleRepository _vehicleRepository;
     private readonly IProductRepository _productRepository;
-    private readonly IDeliveryPointRepository _deliveryPointRepository;
-    private readonly IDeliveryPointProductRepository _deliveryPointProductRepository;
+    private readonly DeliveryPointWriter _deliveryPointWriter;
     private readonly IOpenStreetMapService _openStreetMapService;
 
     public DeliveryService(
@@ -22,16 +21,14 @@ public class DeliveryService : IDeliveryService
         IUserRepository userRepository,
         IVehicleRepository vehicleRepository,
         IProductRepository productRepository,
-        IDeliveryPointRepository deliveryPointRepository,
-        IDeliveryPointProductRepository deliveryPointProductRepository,
+        DeliveryPointWriter deliveryPointWriter,
         IOpenStreetMapService openStreetMapService)
     {
         _deliveryRepository = deliveryRepository;
         _userRepository = userRepository;
         _vehicleRepository = vehicleRepository;
         _productRepository = productRepository;
-        _deliveryPointRepository = deliveryPointRepository;
-        _deliveryPointProductRepository = deliveryPointProductRepository;
+        _deliveryPointWriter = deliveryPointWriter;
         _openStreetMapService = openStreetMapService;
     }
 
@@ -110,7 +107,7 @@ public class DeliveryService : IDeliveryService
         await _deliveryRepository.CreateAsync(delivery);
         await _deliveryRepository.SaveChangesAsync();
 
-        await CreateDeliveryPointsAsync(delivery.Id, request.Points);
+        await _deliveryPointWriter.CreateAsync(delivery.Id, request.Points);
 
         var createdDelivery = await _deliveryRepository.GetByIdWithDetailsAsync(delivery.Id);
         return DeliveryDto.From(createdDelivery!);
@@ -147,10 +144,7 @@ public class DeliveryService : IDeliveryService
         delivery.TimeEnd = request.TimeEnd;
         delivery.UpdatedAt = DateTime.UtcNow;
 
-        await _deliveryPointRepository.DeleteByDeliveryIdAsync(delivery.Id);
-        await _deliveryPointRepository.SaveChangesAsync();
-
-        await CreateDeliveryPointsAsync(delivery.Id, request.Points);
+        await _deliveryPointWriter.ReplaceAsync(delivery.Id, request.Points);
 
         await _deliveryRepository.UpdateAsync(delivery);
         await _deliveryRepository.SaveChangesAsync();
@@ -497,44 +491,5 @@ public class DeliveryService : IDeliveryService
         }
 
         return (existingWeight, existingVolume);
-    }
-
-    private async Task CreateDeliveryPointsAsync(long deliveryId, List<DeliveryPointRequest> points)
-    {
-        var nextSequence = 1;
-
-        foreach (var pointRequest in points)
-        {
-            var sequence = pointRequest.Sequence ?? nextSequence;
-            nextSequence = sequence + 1;
-
-            var deliveryPoint = new DeliveryPoint
-            {
-                DeliveryId = deliveryId,
-                Sequence = sequence,
-                Latitude = pointRequest.Latitude,
-                Longitude = pointRequest.Longitude
-            };
-
-            await _deliveryPointRepository.CreateAsync(deliveryPoint);
-            await _deliveryPointRepository.SaveChangesAsync();
-
-            if (pointRequest.Products.Any())
-            {
-                foreach (var productRequest in pointRequest.Products)
-                {
-                    var deliveryPointProduct = new DeliveryPointProduct
-                    {
-                        DeliveryPointId = deliveryPoint.Id,
-                        ProductId = productRequest.ProductId,
-                        Quantity = productRequest.Quantity
-                    };
-
-                    await _deliveryPointProductRepository.CreateAsync(deliveryPointProduct);
-                }
-
-                await _deliveryPointProductRepository.SaveChangesAsync();
-            }
-        }
     }
 }

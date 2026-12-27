@@ -34,8 +34,7 @@ public class DeliveryServiceTest
             _userRepositoryMock.Object,
             _vehicleRepositoryMock.Object,
             _productRepositoryMock.Object,
-            _deliveryPointRepositoryMock.Object,
-            _deliveryPointProductRepositoryMock.Object,
+            new DeliveryPointWriter(_deliveryPointRepositoryMock.Object, _deliveryPointProductRepositoryMock.Object),
             _openStreetMapServiceMock.Object
         );
     }
