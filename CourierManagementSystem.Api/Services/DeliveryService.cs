@@ -33,15 +33,15 @@ public class DeliveryService : IDeliveryService
         _openStreetMapService = openStreetMapService;
     }
 
-    public async Task<List<DeliveryDto>> GetAllDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status)
+    public async Task<List<DeliveryDto>> GetAllDeliveriesAsync(DeliveryFilter filter)
     {
-        var deliveries = await SelectDeliveriesAsync(date, courierId, status);
+        var deliveries = await SelectDeliveriesAsync(filter);
         return deliveries.Select(DeliveryDto.From).ToList();
     }
 
-    private Task<List<Delivery>> SelectDeliveriesAsync(DateOnly? date, long? courierId, DeliveryStatus? status)
+    private Task<List<Delivery>> SelectDeliveriesAsync(DeliveryFilter filter)
     {
-        return (date, courierId, status) switch
+        return (filter.Date, filter.CourierId, filter.Status) switch
         {
             ({ } day, { } courier, _) =>
                 _deliveryRepository.GetByDeliveryDateAndCourierIdWithDetailsAsync(day, courier),

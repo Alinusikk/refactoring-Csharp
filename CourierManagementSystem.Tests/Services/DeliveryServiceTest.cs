@@ -57,7 +57,7 @@ public class DeliveryServiceTest
             .ReturnsAsync((long id) => deliveries.FirstOrDefault(d => d.Id == id));
 
         // Act
-        var result = await _deliveryService.GetAllDeliveriesAsync(null, null, null);
+        var result = await _deliveryService.GetAllDeliveriesAsync(new DeliveryFilter(null, null, null));
 
         // Assert
         Assert.NotNull(result);
