@@ -51,14 +51,7 @@ public class UserService : IUserService
     {
         var user = await GetUserOrThrowAsync(id);
 
-        if (!string.IsNullOrEmpty(request.Login) && request.Login != user.Login)
-        {
-            if (await _userRepository.ExistsByLoginAsync(request.Login))
-            {
-                throw new ValidationException($"Пользователь с логином '{request.Login}' уже существует");
-            }
-            user.Login = request.Login;
-        }
+        await ApplyLoginChangeAsync(user, request.Login);
 
         if (!string.IsNullOrEmpty(request.Name))
         {
@@ -79,6 +72,21 @@ public class UserService : IUserService
         await _userRepository.SaveChangesAsync();
 
         return UserDto.From(user);
+    }
+
+    private async Task ApplyLoginChangeAsync(User user, string? login)
+    {
+        if (string.IsNullOrEmpty(login) || login == user.Login)
+        {
+            return;
+        }
+
+        if (await _userRepository.ExistsByLoginAsync(login))
+        {
+            throw new ValidationException($"Пользователь с логином '{login}' уже существует");
+        }
+
+        user.Login = login;
     }
 
     public async Task DeleteUserAsync(long id)
