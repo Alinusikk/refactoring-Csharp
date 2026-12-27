@@ -23,30 +23,8 @@ public class RouteService : IRouteService
             };
         }
 
-        decimal totalDistance = 0;
-
-        for (int i = 0; i < request.Points.Count - 1; i++)
-        {
-            var point1 = request.Points[i];
-            var point2 = request.Points[i + 1];
-
-            var distance = await _openStreetMapService.CalculateDistanceAsync(
-                point1.Latitude,
-                point1.Longitude,
-                point2.Latitude,
-                point2.Longitude
-            );
-
-            totalDistance += distance;
-        }
-
-        // Assuming average speed of 40 km/h in urban areas
-        const decimal averageSpeedKmh = 40m;
-        var durationHours = totalDistance / averageSpeedKmh;
-        var durationMinutes = (int)Math.Ceiling(durationHours * 60);
-
-        // Add 5 minutes per delivery point for loading/unloading
-        var totalDurationMinutes = durationMinutes + (request.Points.Count * 5);
+        var totalDistance = await CalculateTotalDistanceAsync(request.Points);
+        var totalDurationMinutes = CalculateDurationMinutes(totalDistance, request.Points.Count);
 
         var response = new RouteCalculationResponse
         {
@@ -68,5 +46,40 @@ public class RouteService : IRouteService
         }
 
         return response;
+    }
+
+    private async Task<decimal> CalculateTotalDistanceAsync(List<DeliveryPointRequest> points)
+    {
+        decimal totalDistance = 0;
+
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            var point1 = points[i];
+            var point2 = points[i + 1];
+
+            var distance = await _openStreetMapService.CalculateDistanceAsync(
+                point1.Latitude,
+                point1.Longitude,
+                point2.Latitude,
+                point2.Longitude
+            );
+
+            totalDistance += distance;
+        }
+
+        return totalDistance;
+    }
+
+    private static int CalculateDurationMinutes(decimal totalDistance, int pointCount)
+    {
+        // Assuming average speed of 40 km/h in urban areas
+        const decimal averageSpeedKmh = 40m;
+        var durationHours = totalDistance / averageSpeedKmh;
+        var durationMinutes = (int)Math.Ceiling(durationHours * 60);
+
+        // Add 5 minutes per delivery point for loading/unloading
+        var totalDurationMinutes = durationMinutes + (pointCount * 5);
+
+        return totalDurationMinutes;
     }
 }
