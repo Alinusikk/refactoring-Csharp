@@ -22,9 +22,9 @@ public class DeliveryDto
 
     public static DeliveryDto From(Delivery delivery)
     {
-        var allProducts = delivery.DeliveryPoints.SelectMany(dp => dp.DeliveryPointProducts).ToList();
-        var totalWeight = allProducts.Sum(p => p.Product.Weight * p.Quantity);
-        var totalVolume = allProducts.Sum(p => p.Product.GetVolume() * p.Quantity);
+        var allDeliveryPointProducts = delivery.DeliveryPoints.SelectMany(deliveryPoint => deliveryPoint.DeliveryPointProducts).ToList();
+        var totalWeight = allDeliveryPointProducts.Sum(deliveryPointProduct => deliveryPointProduct.Product.Weight * deliveryPointProduct.Quantity);
+        var totalVolume = allDeliveryPointProducts.Sum(deliveryPointProduct => deliveryPointProduct.Product.GetVolume() * deliveryPointProduct.Quantity);
         var canEdit = delivery.DeliveryDate > DateOnly.FromDateTime(DateTime.Now.AddDays(3));
 
         return new DeliveryDto

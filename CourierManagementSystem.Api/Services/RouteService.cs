@@ -56,12 +56,12 @@ public class RouteService : IRouteService
 
         for (int i = 0; i < points.Count - 1; i++)
         {
-            var point1 = points[i];
-            var point2 = points[i + 1];
+            var startPoint = points[i];
+            var endPoint = points[i + 1];
 
             var distance = await _openStreetMapService.CalculateDistanceAsync(
-                new GeoPoint(point1.Latitude, point1.Longitude),
-                new GeoPoint(point2.Latitude, point2.Longitude));
+                new GeoPoint(startPoint.Latitude, startPoint.Longitude),
+                new GeoPoint(endPoint.Latitude, endPoint.Longitude));
 
             totalDistance += distance;
         }

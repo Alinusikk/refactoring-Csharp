@@ -16,31 +16,31 @@ public class OpenStreetMapService : IOpenStreetMapService
 
     public async Task<decimal> CalculateDistanceAsync(GeoPoint start, GeoPoint end)
     {
-        var (lat1, lon1) = start;
-        var (lat2, lon2) = end;
+        var (startLatitude, startLongitude) = start;
+        var (endLatitude, endLongitude) = end;
 
         try
         {
-            var url = $"http://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false";
+            var url = $"http://router.project-osrm.org/route/v1/driving/{startLongitude},{startLatitude};{endLongitude},{endLatitude}?overview=false";
 
             var response = await _httpClient.GetAsync(url);
             response.EnsureSuccessStatusCode();
 
             var content = await response.Content.ReadAsStringAsync();
-            var jsonDoc = JsonDocument.Parse(content);
+            var jsonDocument = JsonDocument.Parse(content);
 
-            if (TryReadDistance(jsonDoc.RootElement, out var distanceKm))
+            if (TryReadDistance(jsonDocument.RootElement, out var distanceKm))
             {
                 return distanceKm;
             }
 
             // Fallback to Haversine formula if API fails
-            return CalculateHaversineDistance(lat1, lon1, lat2, lon2);
+            return CalculateHaversineDistance(startLatitude, startLongitude, endLatitude, endLongitude);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to calculate distance via OSRM API, falling back to Haversine formula");
-            return CalculateHaversineDistance(lat1, lon1, lat2, lon2);
+            return CalculateHaversineDistance(startLatitude, startLongitude, endLatitude, endLongitude);
         }
     }
 
@@ -62,19 +62,19 @@ public class OpenStreetMapService : IOpenStreetMapService
         return true;
     }
 
-    private decimal CalculateHaversineDistance(decimal lat1, decimal lon1, decimal lat2, decimal lon2)
+    private decimal CalculateHaversineDistance(decimal startLatitude, decimal startLongitude, decimal endLatitude, decimal endLongitude)
     {
         const double earthRadiusKilometers = 6371;
 
-        var dLat = ToRadians((double)(lat2 - lat1));
-        var dLon = ToRadians((double)(lon2 - lon1));
+        var latitudeDifferenceRadians = ToRadians((double)(endLatitude - startLatitude));
+        var longitudeDifferenceRadians = ToRadians((double)(endLongitude - startLongitude));
 
-        var a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                Math.Cos(ToRadians((double)lat1)) * Math.Cos(ToRadians((double)lat2)) *
-                Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
+        var haversine = Math.Sin(latitudeDifferenceRadians / 2) * Math.Sin(latitudeDifferenceRadians / 2) +
+                Math.Cos(ToRadians((double)startLatitude)) * Math.Cos(ToRadians((double)endLatitude)) *
+                Math.Sin(longitudeDifferenceRadians / 2) * Math.Sin(longitudeDifferenceRadians / 2);
 
-        var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        var distance = earthRadiusKilometers * c;
+        var centralAngleRadians = 2 * Math.Atan2(Math.Sqrt(haversine), Math.Sqrt(1 - haversine));
+        var distance = earthRadiusKilometers * centralAngleRadians;
 
         return (decimal)distance;
     }
