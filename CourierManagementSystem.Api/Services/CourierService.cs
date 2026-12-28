@@ -24,20 +24,20 @@ public class CourierService : ICourierService
 
         if (filter.Status.HasValue)
         {
-            deliveries = deliveries.Where(d => d.Status == filter.Status.Value).ToList();
+            deliveries = deliveries.Where(delivery => delivery.Status == filter.Status.Value).ToList();
         }
 
-        return deliveries.Select(d => new CourierDeliveryResponse
+        return deliveries.Select(delivery => new CourierDeliveryResponse
         {
-            Id = d.Id,
-            DeliveryNumber = $"D-{d.Id:D6}",
-            DeliveryDate = d.DeliveryDate,
-            TimeStart = d.TimeStart,
-            TimeEnd = d.TimeEnd,
-            Status = d.Status,
-            Vehicle = d.Vehicle != null ? VehicleDto.From(d.Vehicle) : null,
-            DeliveryPoints = d.DeliveryPoints
-                .OrderBy(dp => dp.Sequence)
+            Id = delivery.Id,
+            DeliveryNumber = $"D-{delivery.Id:D6}",
+            DeliveryDate = delivery.DeliveryDate,
+            TimeStart = delivery.TimeStart,
+            TimeEnd = delivery.TimeEnd,
+            Status = delivery.Status,
+            Vehicle = delivery.Vehicle != null ? VehicleDto.From(delivery.Vehicle) : null,
+            DeliveryPoints = delivery.DeliveryPoints
+                .OrderBy(deliveryPoint => deliveryPoint.Sequence)
                 .Select(DeliveryPointDto.From)
                 .ToList()
         }).ToList();
