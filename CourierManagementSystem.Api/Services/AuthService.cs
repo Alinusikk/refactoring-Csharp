@@ -29,10 +29,11 @@ public class AuthService : IAuthService
 
         var token = _jwtService.GenerateToken(user);
 
+        const int tokenExpirationSeconds = 3600;
         return new LoginResponse
         {
             Token = token,
-            ExpiresIn = 3600,
+            ExpiresIn = tokenExpirationSeconds,
             User = UserDto.From(user)
         };
     }
