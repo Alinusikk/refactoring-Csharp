@@ -265,9 +265,9 @@ public class DeliveryService : IDeliveryService
                 resultByDate.Deliveries.Add(delivery);
                 resultByDate.GeneratedCount++;
             }
-            catch (ValidationException vex)
+            catch (ValidationException validationException)
             {
-                resultByDate.Warnings.Add($"Ошибка валидации: {vex.Message}");
+                resultByDate.Warnings.Add($"Ошибка валидации: {validationException.Message}");
             }
             catch (Exception ex)
             {
@@ -294,10 +294,10 @@ public class DeliveryService : IDeliveryService
                 Latitude = point.Latitude,
                 Longitude = point.Longitude,
                 Products = ((point.Products != null && point.Products.Any()) ? point.Products : route.Products)
-                    .Select(prod => new DeliveryProductRequest
+                    .Select(routeProduct => new DeliveryProductRequest
                     {
-                        ProductId = prod.ProductId,
-                        Quantity = prod.Quantity
+                        ProductId = routeProduct.ProductId,
+                        Quantity = routeProduct.Quantity
                     })
                     .ToList()
             })
@@ -449,16 +449,16 @@ public class DeliveryService : IDeliveryService
         decimal totalWeight = 0m;
         decimal totalVolume = 0m;
 
-        foreach (var kvp in productQuantities)
+        foreach (var productQuantity in productQuantities)
         {
-            var product = await _productRepository.GetByIdAsync(kvp.Key);
+            var product = await _productRepository.GetByIdAsync(productQuantity.Key);
             if (product == null)
             {
-                throw new ValidationException($"Товар с ID {kvp.Key} не найден");
+                throw new ValidationException($"Товар с ID {productQuantity.Key} не найден");
             }
 
-            totalWeight += product.Weight * kvp.Value;
-            totalVolume += product.GetVolume() * kvp.Value;
+            totalWeight += product.Weight * productQuantity.Value;
+            totalVolume += product.GetVolume() * productQuantity.Value;
         }
 
         return (totalWeight, totalVolume);
