@@ -29,94 +29,94 @@ public class DeliveryRepository : IDeliveryRepository
     public async Task<Delivery?> GetByIdWithDetailsAsync(long id)
     {
         return await WithDetails()
-            .FirstOrDefaultAsync(d => d.Id == id);
+            .FirstOrDefaultAsync(delivery => delivery.Id == id);
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateAsync(DateOnly date)
     {
         return await _context.Deliveries
-            .Where(d => d.DeliveryDate == date)
+            .Where(delivery => delivery.DeliveryDate == date)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateWithDetailsAsync(DateOnly date)
     {
         return await WithDetails()
-            .Where(d => d.DeliveryDate == date)
+            .Where(delivery => delivery.DeliveryDate == date)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByCourierAsync(long courierId)
     {
         return await _context.Deliveries
-            .Where(d => d.CourierId == courierId)
+            .Where(delivery => delivery.CourierId == courierId)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByCourierWithDetailsAsync(long courierId)
     {
         return await WithDetails()
-            .Where(d => d.CourierId == courierId)
+            .Where(delivery => delivery.CourierId == courierId)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByStatusAsync(DeliveryStatus status)
     {
         return await _context.Deliveries
-            .Where(d => d.Status == status)
+            .Where(delivery => delivery.Status == status)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByStatusWithDetailsAsync(DeliveryStatus status)
     {
         return await WithDetails()
-            .Where(d => d.Status == status)
+            .Where(delivery => delivery.Status == status)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateAndCourierIdAsync(DateOnly date, long courierId)
     {
         return await _context.Deliveries
-            .Where(d => d.DeliveryDate == date && d.CourierId == courierId)
+            .Where(delivery => delivery.DeliveryDate == date && delivery.CourierId == courierId)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateAndCourierIdWithDetailsAsync(DateOnly date, long courierId)
     {
         return await WithDetails()
-            .Where(d => d.DeliveryDate == date && d.CourierId == courierId)
+            .Where(delivery => delivery.DeliveryDate == date && delivery.CourierId == courierId)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateAndStatusAsync(DateOnly date, DeliveryStatus status)
     {
         return await _context.Deliveries
-            .Where(d => d.DeliveryDate == date && d.Status == status)
+            .Where(delivery => delivery.DeliveryDate == date && delivery.Status == status)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByDeliveryDateAndStatusWithDetailsAsync(DateOnly date, DeliveryStatus status)
     {
         return await WithDetails()
-            .Where(d => d.DeliveryDate == date && d.Status == status)
+            .Where(delivery => delivery.DeliveryDate == date && delivery.Status == status)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByCourierIdAndDeliveryDateBetweenAsync(long courierId, DateOnly startDate, DateOnly endDate)
     {
         return await _context.Deliveries
-            .Where(d => d.CourierId == courierId &&
-                       d.DeliveryDate >= startDate &&
-                       d.DeliveryDate <= endDate)
+            .Where(delivery => delivery.CourierId == courierId &&
+                       delivery.DeliveryDate >= startDate &&
+                       delivery.DeliveryDate <= endDate)
             .ToListAsync();
     }
 
     public async Task<List<Delivery>> GetByCourierIdAndDeliveryDateBetweenWithDetailsAsync(long courierId, DateOnly startDate, DateOnly endDate)
     {
         return await WithDetails()
-            .Where(d => d.CourierId == courierId &&
-                       d.DeliveryDate >= startDate &&
-                       d.DeliveryDate <= endDate)
+            .Where(delivery => delivery.CourierId == courierId &&
+                       delivery.DeliveryDate >= startDate &&
+                       delivery.DeliveryDate <= endDate)
             .ToListAsync();
     }
 
@@ -136,16 +136,16 @@ public class DeliveryRepository : IDeliveryRepository
             .AsQueryable();
 
         if (dateFrom.HasValue)
-            query = query.Where(d => d.DeliveryDate >= dateFrom.Value);
+            query = query.Where(delivery => delivery.DeliveryDate >= dateFrom.Value);
 
         if (dateTo.HasValue)
-            query = query.Where(d => d.DeliveryDate <= dateTo.Value);
+            query = query.Where(delivery => delivery.DeliveryDate <= dateTo.Value);
 
         if (courierId.HasValue)
-            query = query.Where(d => d.CourierId == courierId.Value);
+            query = query.Where(delivery => delivery.CourierId == courierId.Value);
 
         if (status.HasValue)
-            query = query.Where(d => d.Status == status.Value);
+            query = query.Where(delivery => delivery.Status == status.Value);
 
         return await query.ToListAsync();
     }
@@ -163,20 +163,20 @@ public class DeliveryRepository : IDeliveryRepository
     public async Task<List<Delivery>> GetByProductIdAsync(long productId)
     {
         return await WithDetails()
-            .Where(d => d.DeliveryPoints.Any(dp =>
-                dp.DeliveryPointProducts.Any(dpp => dpp.ProductId == productId)))
+            .Where(delivery => delivery.DeliveryPoints.Any(deliveryPoint =>
+                deliveryPoint.DeliveryPointProducts.Any(deliveryPointProduct => deliveryPointProduct.ProductId == productId)))
             .ToListAsync();
     }
 
     private IQueryable<Delivery> WithDetails()
     {
         return _context.Deliveries
-            .Include(d => d.Courier)
-            .Include(d => d.Vehicle)
-            .Include(d => d.CreatedBy)
-            .Include(d => d.DeliveryPoints)
-                .ThenInclude(dp => dp.DeliveryPointProducts)
-                    .ThenInclude(dpp => dpp.Product);
+            .Include(delivery => delivery.Courier)
+            .Include(delivery => delivery.Vehicle)
+            .Include(delivery => delivery.CreatedBy)
+            .Include(delivery => delivery.DeliveryPoints)
+                .ThenInclude(deliveryPoint => deliveryPoint.DeliveryPointProducts)
+                    .ThenInclude(deliveryPointProduct => deliveryPointProduct.Product);
     }
 
     public async Task<Delivery> CreateAsync(Delivery delivery)
