@@ -27,9 +27,10 @@ public class RouteService : IRouteService
         var totalDistance = await CalculateTotalDistanceAsync(request.Points);
         var totalDurationMinutes = CalculateDurationMinutes(totalDistance, request.Points.Count);
 
+        const int distanceDecimalPlaces = 2;
         var response = new RouteCalculationResponse
         {
-            DistanceKm = Math.Round(totalDistance, 2),
+            DistanceKm = Math.Round(totalDistance, distanceDecimalPlaces),
             DurationMinutes = totalDurationMinutes
         };
 
@@ -73,10 +74,11 @@ public class RouteService : IRouteService
         // Assuming average speed of 40 km/h in urban areas
         const decimal averageSpeedKmh = 40m;
         var durationHours = totalDistance / averageSpeedKmh;
-        var durationMinutes = (int)Math.Ceiling(durationHours * 60);
+        const int minutesPerHour = 60;
+        var durationMinutes = (int)Math.Ceiling(durationHours * minutesPerHour);
 
-        // Add 5 minutes per delivery point for loading/unloading
-        var totalDurationMinutes = durationMinutes + (pointCount * 5);
+        const int loadingMinutesPerDeliveryPoint = 5;
+        var totalDurationMinutes = durationMinutes + (pointCount * loadingMinutesPerDeliveryPoint);
 
         return totalDurationMinutes;
     }

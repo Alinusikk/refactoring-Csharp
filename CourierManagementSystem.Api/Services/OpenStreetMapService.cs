@@ -57,14 +57,14 @@ public class OpenStreetMapService : IOpenStreetMapService
             return false;
         }
 
-        // Distance is in meters, convert to kilometers
-        distanceKm = distance.GetDecimal() / 1000m;
+        const decimal metersPerKilometer = 1000m;
+        distanceKm = distance.GetDecimal() / metersPerKilometer;
         return true;
     }
 
     private decimal CalculateHaversineDistance(decimal lat1, decimal lon1, decimal lat2, decimal lon2)
     {
-        const double R = 6371; // Earth radius in kilometers
+        const double earthRadiusKilometers = 6371;
 
         var dLat = ToRadians((double)(lat2 - lat1));
         var dLon = ToRadians((double)(lon2 - lon1));
@@ -74,13 +74,14 @@ public class OpenStreetMapService : IOpenStreetMapService
                 Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
 
         var c = 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
-        var distance = R * c;
+        var distance = earthRadiusKilometers * c;
 
         return (decimal)distance;
     }
 
     private double ToRadians(double degrees)
     {
-        return degrees * Math.PI / 180.0;
+        const double degreesPerHalfTurn = 180.0;
+        return degrees * Math.PI / degreesPerHalfTurn;
     }
 }
