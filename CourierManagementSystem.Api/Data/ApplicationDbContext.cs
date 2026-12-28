@@ -126,8 +126,8 @@ namespace CourierManagementSystem.Api.Data
 
                 // Configure relationship with DeliveryPoints
                 entity.HasMany(d => d.DeliveryPoints)
-                    .WithOne(dp => dp.Delivery)
-                    .HasForeignKey(dp => dp.DeliveryId)
+                    .WithOne(deliveryPoint => deliveryPoint.Delivery)
+                    .HasForeignKey(deliveryPoint => deliveryPoint.DeliveryId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }
@@ -139,19 +139,19 @@ namespace CourierManagementSystem.Api.Data
                 entity.ToTable("delivery_points");
 
                 // Unique constraint on DeliveryId and Sequence
-                entity.HasIndex(dp => new { dp.DeliveryId, dp.Sequence })
+                entity.HasIndex(deliveryPoint => new { deliveryPoint.DeliveryId, deliveryPoint.Sequence })
                     .IsUnique();
 
-                entity.Property(dp => dp.Latitude)
+                entity.Property(deliveryPoint => deliveryPoint.Latitude)
                     .HasPrecision(10, 8);
 
-                entity.Property(dp => dp.Longitude)
+                entity.Property(deliveryPoint => deliveryPoint.Longitude)
                     .HasPrecision(11, 8);
 
                 // Configure relationship with DeliveryPointProducts
-                entity.HasMany(dp => dp.DeliveryPointProducts)
-                    .WithOne(dpp => dpp.DeliveryPoint)
-                    .HasForeignKey(dpp => dpp.DeliveryPointId)
+                entity.HasMany(deliveryPoint => deliveryPoint.DeliveryPointProducts)
+                    .WithOne(deliveryPointProduct => deliveryPointProduct.DeliveryPoint)
+                    .HasForeignKey(deliveryPointProduct => deliveryPointProduct.DeliveryPointId)
                     .OnDelete(DeleteBehavior.Cascade);
             });
         }
@@ -163,9 +163,9 @@ namespace CourierManagementSystem.Api.Data
                 entity.ToTable("delivery_point_products");
 
                 // Configure relationship with Product
-                entity.HasOne(dpp => dpp.Product)
+                entity.HasOne(deliveryPointProduct => deliveryPointProduct.Product)
                     .WithMany()
-                    .HasForeignKey(dpp => dpp.ProductId)
+                    .HasForeignKey(deliveryPointProduct => deliveryPointProduct.ProductId)
                     .OnDelete(DeleteBehavior.Restrict);
             });
         }
