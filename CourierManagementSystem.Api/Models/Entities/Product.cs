@@ -32,7 +32,8 @@ namespace CourierManagementSystem.Api.Models.Entities
 
         public decimal GetVolume()
         {
-            return Length * Width * Height / 1000000m; // convert cm³ to m³
+            const decimal cubicCentimetersPerCubicMeter = 1_000_000m;
+            return Length * Width * Height / cubicCentimetersPerCubicMeter;
         }
     }
 }
