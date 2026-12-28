@@ -126,9 +126,10 @@ public class DeliveryService : IDeliveryService
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var daysUntilDelivery = delivery.DeliveryDate.DayNumber - today.DayNumber;
 
-        if (daysUntilDelivery < 3)
+        const int minimumDaysBeforeDeliveryEdit = 3;
+        if (daysUntilDelivery < minimumDaysBeforeDeliveryEdit)
         {
-            throw new ValidationException("Нельзя редактировать доставку менее чем за 3 дня до даты доставки");
+            throw new ValidationException($"Нельзя редактировать доставку менее чем за {minimumDaysBeforeDeliveryEdit} дня до даты доставки");
         }
 
         var courier = await EnsureCourierAsync(request.CourierId);
@@ -214,6 +215,9 @@ public class DeliveryService : IDeliveryService
             resultByDate.Warnings.Add("Нет доступных машин");
         }
 
+        const int maxRoutesPerDay = 9;
+        const int workdayStartHour = 9;
+        const int workdayEndHour = 18;
         var routeIndex = 0;
 
         foreach (var route in routes)
@@ -224,7 +228,7 @@ public class DeliveryService : IDeliveryService
                 break;
             }
 
-            if (routeIndex >= 9)
+            if (routeIndex >= maxRoutesPerDay)
             {
                 resultByDate.Warnings.Add("Слишком много маршрутов для одного дня");
                 break;
@@ -233,8 +237,8 @@ public class DeliveryService : IDeliveryService
             var courier = couriers[routeIndex % couriers.Count];
             var vehicle = vehicles[routeIndex % vehicles.Count];
 
-            var timeStart = new TimeOnly(9, 0).AddHours(routeIndex);
-            var timeEnd = new TimeOnly(18, 0);
+            var timeStart = new TimeOnly(workdayStartHour, 0).AddHours(routeIndex);
+            var timeEnd = new TimeOnly(workdayEndHour, 0);
 
             var points = BuildRoutePoints(route);
 
@@ -362,8 +366,10 @@ public class DeliveryService : IDeliveryService
 
         const decimal speedKmPerHour = 60m;
         var requiredHours = distance / speedKmPerHour;
-        var travelMinutes = (int)Math.Ceiling((double)(requiredHours * 60m));
-        var bufferMinutes = request.Points.Count * 30;
+        const decimal minutesPerHour = 60m;
+        const int bufferMinutesPerDeliveryPoint = 30;
+        var travelMinutes = (int)Math.Ceiling((double)(requiredHours * minutesPerHour));
+        var bufferMinutes = request.Points.Count * bufferMinutesPerDeliveryPoint;
         var totalRequiredMinutes = travelMinutes + bufferMinutes;
 
         var availableMinutes = (int)(request.TimeEnd.ToTimeSpan() - request.TimeStart.ToTimeSpan()).TotalMinutes;
